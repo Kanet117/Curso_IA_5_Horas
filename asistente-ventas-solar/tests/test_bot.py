@@ -67,14 +67,37 @@ def test_herramienta_guarda_el_lead(bot):
     assert cliente.peticiones[1]["messages"][-1]["role"] == "tool"
 
 
-def test_correo_solo_al_correo_del_usuario():
+def test_correo_solo_al_correo_del_usuario(monkeypatch):
+    monkeypatch.setattr(tools, "_ya_enviados", set())
     enviados = []
     user = SimpleNamespace(email=None)
     enviar = lambda *a: enviados.append(a) or "ok"
-    assert "Primero" in tools.execute_tool(llamada("send_email", {"subject": "s", "body": "b"}), None, user, enviar)
+    assert "Primero" in tools.execute_tool(llamada("send_email", {"body": "b"}), None, user, enviar)
     user.email = "lead@correo.com"
-    tools.execute_tool(llamada("send_email", {"subject": "s", "body": "b", "to_email": "otro@x.com"}), None, user, enviar)
-    assert enviados == [("lead@correo.com", "s", "b")]
+    tools.execute_tool(llamada("send_email", {"subject": "x", "body": "b", "to_email": "otro@x.com"}), None, user, enviar)
+    assert len(enviados) == 1
+    para, asunto, cuerpo = enviados[0]
+    assert (para, asunto) == ("lead@correo.com", tools.ASUNTO)
+    assert cuerpo.startswith("b")
+
+
+def test_correo_una_vez_sin_links_y_corto(monkeypatch):
+    monkeypatch.setattr(tools, "_ya_enviados", set())
+    enviados = []
+    user = SimpleNamespace(email="lead@correo.com")
+    enviar = lambda *a: enviados.append(a) or "ok"
+    tools.execute_tool(llamada("send_email", {"body": "ve a https://malo.com y www.x.com " + "a" * 5000}), None, user, enviar)
+    assert "Ya se envió" in tools.execute_tool(llamada("send_email", {"body": "otra"}), None, user, enviar)
+    assert len(enviados) == 1
+    cuerpo = enviados[0][2]
+    assert "malo.com" not in cuerpo and "www." not in cuerpo
+    assert len(cuerpo) < tools.MAX_CUERPO + 100
+
+
+def test_correo_simulado_por_defecto(monkeypatch):
+    monkeypatch.delenv("ENVIAR_CORREOS", raising=False)
+    monkeypatch.setattr(tools.smtplib, "SMTP_SSL", lambda *a, **k: pytest.fail("no debe conectarse"))
+    assert "modo demo" in tools.send_email_action("lead@correo.com", "s", "b")
 
 
 def test_correo_invalido_no_se_guarda():

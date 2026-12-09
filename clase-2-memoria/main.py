@@ -33,7 +33,7 @@ def chat(req: Mensaje, db: Session = Depends(get_db)):
     # 3. Respuesta de la IA
     try:
         cliente, modelo = ia.cliente_chat()
-        respuesta = cliente.chat.completions.create(model=modelo, messages=mensajes, temperature=0.0)
+        respuesta = cliente.chat.completions.create(model=modelo, messages=mensajes)
     except Exception as error:
         raise HTTPException(502, f"La IA no respondió: {error}")
     texto = respuesta.choices[0].message.content or ""

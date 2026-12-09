@@ -51,7 +51,7 @@ def conversar(cliente, modelo: str, mensajes: list, db: Session, user) -> str:
     """Llama al modelo; si pide herramientas, las ejecuta y vuelve a preguntar."""
     for _ in range(MAX_RONDAS_HERRAMIENTAS + 1):
         respuesta = cliente.chat.completions.create(
-            model=modelo, messages=mensajes, tools=tools_schema, tool_choice="auto", temperature=0.0
+            model=modelo, messages=mensajes, tools=tools_schema, tool_choice="auto"
         )
         mensaje = respuesta.choices[0].message
         if not mensaje.tool_calls:
